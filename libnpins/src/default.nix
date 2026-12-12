@@ -103,12 +103,18 @@ let
               {
                 url,
                 submodules,
+                # for uniformity with builtins.fetchGit
+                ref,
                 rev,
                 name,
                 narHash,
               }:
               pkgs.fetchgit {
-                inherit url rev name;
+                inherit
+                  url
+                  rev
+                  name
+                  ;
                 fetchSubmodules = submodules;
                 hash = narHash;
               };
@@ -142,6 +148,8 @@ let
       repository,
       revision,
       url ? null,
+      branch ? null,
+      version ? null,
       submodules,
       hash,
       ...
@@ -178,12 +186,18 @@ let
           in
           "${if matched == null then "source" else builtins.head matched}${appendShort}";
         name = urlToName url revision;
+        ref = if branch != null then branch else "refs/tags/${version}";
       in
       fetchGit {
         rev = revision;
         narHash = hash;
 
-        inherit name submodules url;
+        inherit
+          name
+          ref
+          submodules
+          url
+          ;
       };
 
   mkPyPiSource =
