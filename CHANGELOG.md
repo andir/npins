@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `npins add github --asset` for pinning files attached to GitHub releases (#44). Run `npins upgrade` to update existing pins to format version 9.
 - Changed default channel to `nixos-unstable` from `nixpkgs-unstable` to nudge new users into using a better tested unstable branch.
 
 ## 0.5.1

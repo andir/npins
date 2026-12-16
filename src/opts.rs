@@ -72,6 +72,11 @@ pub struct GitHubAddOpts {
     #[arg(value_hint = ValueHint::Other)]
     pub repository: String,
 
+    /// Download a release asset as a file. Use {tag} for the full tag or
+    /// {version} for the tag without the release prefix and leading v.
+    #[arg(long, value_name = "filename", conflicts_with_all = ["branch", "submodules"])]
+    pub asset: Option<String>,
+
     #[command(flatten)]
     pub more: GenericGitAddOpts,
 }

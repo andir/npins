@@ -370,6 +370,29 @@ with npins_subtest("pin types"):
 
     succeed_snapshot("npins show", "show_all_pins")
 
+with npins_subtest("GitHub release assets"):
+    succeed("npins init --bare")
+    succeed("npins add github owner dependency --at 0.1 --asset 'tool-{version}.zip'")
+    succeed("npins add --name legacy github owner dependency --at 0.1 --asset legacy")
+    before = dump_pins()
+    assert nix_instantiate("builtins.readFile (import ./npins).dependency.outPath").strip() == "old"
+    assert nix_instantiate("builtins.readFile (import ./npins).legacy.outPath").strip() == "legacy"
+
+    fail("npins update --max-concurrent-downloads 1 dependency legacy")
+    assert dump_pins() == before
+
+    succeed("npins update dependency")
+    pin = dump_pins()["dependency"]
+    assert pin["version"] == "v0.2"
+    assert pin["url"] == "https://github.com/owner/dependency/releases/download/v0.2/tool-0.2.zip"
+    assert pin["hash"] != before["dependency"]["hash"]
+    path = succeed("npins get-path dependency").strip()
+    assert path == nix_instantiate("toString ((import ./npins).dependency { pkgs = import <nixpkgs> { }; })")
+    assert succeed(f"cat {path}").strip() == "new"
+    fail("npins add github owner dependency --asset missing")
+    fail("npins add github owner dependency --asset legacy --branch test-branch")
+    fail("npins add github owner dependency --asset legacy --submodules")
+
 # Container pins are special, because they always require Nixpkgs
 # So, they get a special test. Yay!
 with npins_subtest("container"):

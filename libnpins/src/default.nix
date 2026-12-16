@@ -119,8 +119,8 @@ let
           mkGitSource fetchers spec
         else if spec.type == "GitRelease" then
           mkGitSource fetchers spec
-        else if spec.type == "PyPi" then
-          mkPyPiSource fetchers spec
+        else if spec.type == "PyPi" || spec.type == "GitHubAsset" then
+          mkFileSource fetchers spec
         else if spec.type == "Channel" then
           mkChannelSource fetchers spec
         else if spec.type == "Url" || spec.type == "MutableUrl" then
@@ -186,7 +186,7 @@ let
         inherit name submodules url;
       };
 
-  mkPyPiSource =
+  mkFileSource =
     { fetchurl, ... }:
     {
       url,
@@ -270,7 +270,7 @@ mkFunctor (
         throw "Unsupported input type ${builtins.typeOf input}, must be a path or an attrset";
     version = data.version;
   in
-  if version == 8 then
+  if version == 9 then
     builtins.mapAttrs (name: spec: mkFunctor (mkSource name spec)) data.pins
   else
     throw "Unsupported format version ${toString version} in sources.json. Try running `npins upgrade`"

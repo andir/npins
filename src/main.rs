@@ -75,20 +75,22 @@ impl GenericGitAddOpts {
                     .transpose()?;
                 (pin, version).into()
             },
-            None => {
-                let pin = git::GitReleasePin::new(
-                    repository,
-                    self.pre_releases,
-                    self.version_upper_bound.clone(),
-                    self.release_prefix.clone(),
-                    self.submodules,
-                );
-                let version = self.at.as_ref().map(|at| GenericVersion {
-                    version: at.clone(),
-                });
-                (pin, version).into()
-            },
+            None => self.release(repository).into(),
         })
+    }
+
+    fn release(&self, repository: git::Repository) -> (git::GitReleasePin, Option<GenericVersion>) {
+        let pin = git::GitReleasePin::new(
+            repository,
+            self.pre_releases,
+            self.version_upper_bound.clone(),
+            self.release_prefix.clone(),
+            self.submodules,
+        );
+        let version = self.at.as_ref().map(|at| GenericVersion {
+            version: at.clone(),
+        });
+        (pin, version)
     }
 }
 
@@ -96,7 +98,20 @@ impl GitHubAddOpts {
     pub fn add(&self) -> Result<(Option<String>, Pin)> {
         let repository = git::Repository::github(&self.owner, &self.repository);
 
-        Ok((Some(self.repository.clone()), self.more.add(repository)?))
+        let pin = if let Some(asset) = &self.asset {
+            let (release, version) = self.more.release(repository);
+            (
+                git::GitHubAssetPin {
+                    release,
+                    asset: asset.clone(),
+                },
+                version,
+            )
+                .into()
+        } else {
+            self.more.add(repository)?
+        };
+        Ok((Some(self.repository.clone()), pin))
     }
 }
 
