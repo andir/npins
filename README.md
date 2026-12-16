@@ -19,7 +19,7 @@ Simple and convenient dependency pinning for Nix
 - Track git branches
 - Track git release tags
   - Tags must roughly follow SemVer
-  - GitHub/GitLab releases are intentionally ignored
+  - Git tags determine the version, including when pinning a GitHub release asset
 - For git repositories hosted on GitHub or GitLab, `fetchTarball` is used instead of `fetchGit`
 - Track Nix channels
   - Unlike tracking a channel from its git branch, this gives you access to the `programs.sqlite` database
@@ -84,7 +84,7 @@ $ cat npins/sources.json
       "hash": "sha256-VBA0QerzzmL+4wxgtwiCdiLwLpJg2/9xOxhgO3BRJQA="
     }
   },
-  "version": 8
+  "version": 9
 }
 ```
 
@@ -280,6 +280,19 @@ Options:
   -h, --help
           Print help (see a summary with '-h')
 ```
+
+Use `--asset` to pin a file attached to a GitHub release. For example:
+
+```sh
+npins add github cli cli --asset 'gh_{version}_linux_amd64.tar.gz'
+npins add --name gh-checksums github cli cli --asset 'gh_{version}_checksums.txt'
+```
+
+The filename can be literal or contain `{tag}` and `{version}`.
+For tag `v2.65.0`, `{tag}` is `v2.65.0` and `{version}` is `2.65.0`.
+If you set `--release-prefix`, npins removes that prefix before stripping the leading `v` from `{version}`.
+The pin's `outPath` points to the original file, even for archives.
+If the selected tag has no matching asset, the update fails and leaves the lock file unchanged.
 
 Npins can track plain old links to URL resources. They will never update.
 Alternatively, you can also add the `--mutable` flag to make them behave similarly to the

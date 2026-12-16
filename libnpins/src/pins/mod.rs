@@ -164,6 +164,7 @@ macro_rules! mk_pin {
 mk_pin! {
     (Git, git, "git repository", git::GitPin),
     (GitRelease, git_release, "git release tag", git::GitReleasePin),
+    (GitHubAsset, github_asset, "GitHub release asset", git::GitHubAssetPin),
     (PyPi, pypi, "pypi package", pypi::Pin),
     (Channel, channel, "Nix channel", channel::Pin),
     (Url, url, "url", urlpin::UrlPin),

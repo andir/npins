@@ -28,6 +28,12 @@ let
   # Archive tarballs of every commit, to be served on github.com
   webData = runCommand "github-web-data" { nativeBuildInputs = [ gitMinimal ]; } (
     gitSetup
+    + ''
+      mkdir -p $out/owner/dependency/releases/download/{0.1,v0.2}
+      echo old > $out/owner/dependency/releases/download/0.1/tool-0.1.zip
+      echo new > $out/owner/dependency/releases/download/v0.2/tool-0.2.zip
+      echo legacy > $out/owner/dependency/releases/download/0.1/legacy
+    ''
     + forEachRepo (
       path: repo: ''
         mkdir -p $out/${path}/archive

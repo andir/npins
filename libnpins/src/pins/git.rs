@@ -15,7 +15,8 @@ use tokio::process::Command;
 use url::Url;
 
 use crate::{
-    GenericVersion, Updatable, check_git_url, diff, format_command, get_and_deserialize, nix,
+    GenericUrlHashes, GenericVersion, Updatable, check_git_url, diff, format_command,
+    get_and_deserialize, nix,
 };
 
 fn get_github_url() -> String {
@@ -669,6 +670,63 @@ impl Updatable for GitReleasePin {
     }
 }
 
+/// A single file attached to a GitHub release.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Hash)]
+pub struct GitHubAssetPin {
+    #[serde(flatten)]
+    pub release: GitReleasePin,
+    pub asset: String,
+}
+
+impl diff::Diff for GitHubAssetPin {
+    fn properties(&self) -> Vec<(String, String)> {
+        let mut properties = self.release.properties();
+        properties.push(("asset".into(), self.asset.clone()));
+        properties
+    }
+}
+
+impl GitHubAssetPin {
+    fn asset_url(&self, tag: &str) -> Result<Url> {
+        let Repository::GitHub { owner, repo } = &self.release.repository else {
+            anyhow::bail!("Release assets require a GitHub repository");
+        };
+        let prefix = self.release.release_prefix.as_deref().unwrap_or_default();
+        let version = tag.strip_prefix(prefix).unwrap_or(tag);
+        let version = version.strip_prefix('v').unwrap_or(version);
+        let filename = self
+            .asset
+            .replace("{version}", version)
+            .replace("{tag}", tag);
+        anyhow::ensure!(
+            !matches!(filename.as_str(), "" | "." | "..") && !filename.contains('/'),
+            "Invalid release asset filename: {filename:?}"
+        );
+        let mut url = Url::parse(&get_github_url())?;
+        url.path_segments_mut()
+            .map_err(|_| anyhow::anyhow!("Invalid GitHub host"))?
+            .pop_if_empty()
+            .extend([owner.as_str(), repo, "releases", "download", tag, &filename]);
+        Ok(url)
+    }
+}
+
+#[async_trait::async_trait]
+impl Updatable for GitHubAssetPin {
+    type Version = GenericVersion;
+    type Hashes = GenericUrlHashes;
+
+    async fn update(&self, old: Option<&GenericVersion>) -> Result<GenericVersion> {
+        self.release.update(old).await
+    }
+
+    async fn fetch(&self, version: &GenericVersion) -> Result<GenericUrlHashes> {
+        let url = self.asset_url(&version.version)?;
+        let hash = nix::nix_prefetch_url(&url, false).await?;
+        Ok(GenericUrlHashes { url, hash })
+    }
+}
+
 /// Output of `git ls-remote`
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RemoteInfo {
@@ -859,6 +917,38 @@ fn latest_release<'a>(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn github_asset_filenames() -> Result<()> {
+        let mut pin = GitHubAssetPin {
+            release: GitReleasePin::new(
+                Repository::github("owner", "repo"),
+                false,
+                None,
+                None,
+                false,
+            ),
+            asset: "tool-{version}-{tag}.zip".into(),
+        };
+        assert_eq!(
+            pin.asset_url("v1.2.3")?.path(),
+            "/owner/repo/releases/download/v1.2.3/tool-1.2.3-v1.2.3.zip"
+        );
+        pin.release.release_prefix = Some("tool/".into());
+        pin.asset = "tool-{version}+x86_64.tar.gz".into();
+        assert_eq!(
+            pin.asset_url("tool/v1.2")?.path(),
+            "/owner/repo/releases/download/tool%2Fv1.2/tool-1.2+x86_64.tar.gz"
+        );
+        pin.asset = "tool#1?test".into();
+        assert_eq!(
+            pin.asset_url("1.2")?.path(),
+            "/owner/repo/releases/download/1.2/tool%231%3Ftest"
+        );
+        pin.asset = "../other".into();
+        assert!(pin.asset_url("v1").is_err());
+        Ok(())
+    }
 
     #[tokio::test]
     async fn test_latest_release() {
