@@ -388,7 +388,7 @@ with npins_subtest("GitHub release assets"):
     assert pin["hash"] != before["dependency"]["hash"]
     path = succeed("npins get-path dependency").strip()
     assert path == nix_instantiate("toString ((import ./npins).dependency { pkgs = import <nixpkgs> { }; })")
-    assert succeed(f"cat {path}").strip() == "new"
+    assert nix_instantiate("builtins.readFile (import ./npins).dependency.outPath").strip() == "new"
     fail("npins add github owner dependency --asset missing")
     fail("npins add github owner dependency --asset legacy --branch test-branch")
     fail("npins add github owner dependency --asset legacy --submodules")
